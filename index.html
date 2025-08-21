@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="ru">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>Генератор коллажей</title>
+		<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+		<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+		<script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+		<style>
+			body {
+				font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+				margin: 0;
+				padding: 20px;
+				background-color: #f5f7f9;
+				color: #34495e;
+			}
+			#app {
+				max-width: 1200px;
+				margin: 0 auto;
+				background: white;
+				padding: 30px;
+				border-radius: 10px;
+				box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+			}
+			h1 {
+				text-align: center;
+				color: #2c3e50;
+				margin-bottom: 30px;
+				font-weight: 600;
+			}
+			.upload-section {
+				text-align: center;
+				margin-bottom: 30px;
+				padding: 30px;
+				border: 2px dashed #dce4ec;
+				border-radius: 10px;
+				background-color: #f9fbfd;
+				transition: all 0.3s;
+			}
+			.upload-section:hover {
+				border-color: #27ae60;
+				background-color: #f1f8f3;
+			}
+			.upload-btn {
+				display: inline-block;
+				padding: 14px 28px;
+				background: #27ae60;
+				color: white;
+				border: none;
+				border-radius: 6px;
+				cursor: pointer;
+				font-size: 16px;
+				font-weight: 500;
+				transition: all 0.3s;
+				box-shadow: 0 2px 6px rgba(39, 174, 96, 0.25);
+			}
+			.upload-btn:hover {
+				background: #219653;
+				transform: translateY(-2px);
+				box-shadow: 0 4px 8px rgba(39, 174, 96, 0.3);
+			}
+			.upload-btn input {
+				display: none;
+			}
+			.status {
+				margin-top: 15px;
+				color: #5a6c7d;
+				font-size: 16px;
+			}
+			.controls {
+				text-align: center;
+				margin: 30px 0;
+			}
+			.generate-btn,
+			.download-btn {
+				padding: 14px 28px;
+				color: white;
+				border: none;
+				border-radius: 6px;
+				cursor: pointer;
+				font-size: 16px;
+				font-weight: 500;
+				margin: 0 12px;
+				transition: all 0.3s;
+				box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+			}
+			.generate-btn {
+				background: #2ecc71;
+			}
+			.generate-btn:hover {
+				background: #27ae60;
+				transform: translateY(-2px);
+			}
+			.download-btn {
+				background: #3498db;
+			}
+			.download-btn:hover {
+				background: #2980b9;
+				transform: translateY(-2px);
+			}
+			.download-btn:disabled {
+				background: #bdc3c7;
+				cursor: not-allowed;
+				transform: none;
+			}
+			.collage-container {
+				display: flex;
+				flex-wrap: wrap;
+				justify-content: center;
+				gap: 25px;
+				margin-top: 30px;
+			}
+			.collage {
+				border: 1px solid #e2e8f0;
+				padding: 15px;
+				background: white;
+				border-radius: 8px;
+				box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+				text-align: center;
+			}
+			.collage-title {
+				text-align: center;
+				margin-bottom: 15px;
+				font-weight: 600;
+				color: #2c3e50;
+				font-size: 18px;
+			}
+			.collage-preview {
+				max-width: 300px;
+				height: auto;
+				border: 1px solid #eaeaea;
+			}
+			.progress-bar {
+				height: 6px;
+				background: #e2e8f0;
+				border-radius: 3px;
+				margin: 15px auto;
+				max-width: 500px;
+				overflow: hidden;
+			}
+			.progress {
+				height: 100%;
+				background: #27ae60;
+				border-radius: 3px;
+				transition: width 0.3s;
+			}
+			.notification {
+				padding: 12px 20px;
+				margin: 15px auto;
+				border-radius: 6px;
+				max-width: 500px;
+				text-align: center;
+				font-weight: 500;
+			}
+			.notification.success {
+				background: #d4edda;
+				color: #155724;
+				border: 1px solid #c3e6cb;
+			}
+			.notification.error {
+				background: #f8d7da;
+				color: #721c24;
+				border: 1px solid #f5c6cb;
+			}
+			.instructions {
+				text-align: center;
+				margin: 20px 0;
+				color: #5a6c7d;
+				font-size: 15px;
+				line-height: 1.5;
+			}
+			.download-link {
+				display: block;
+				margin-top: 10px;
+				color: #3498db;
+				text-decoration: none;
+				font-size: 14px;
+			}
+			.download-link:hover {
+				text-decoration: underline;
+			}
+		</style>
+	</head>
+	<body>
+		<div id="app">
+			<h1>Генератор фото-коллажей</h1>
+
+			<div class="instructions">
+				Загрузите фотографии, и приложение создаст коллажи (5 рядов по 3 изображения).
+				<br />
+				Все изображения будут обрезаны до квадратного формата 1:1.
+			</div>
+
+			<div class="upload-section">
+				<label class="upload-btn">
+					Выберите фотографии
+					<input type="file" multiple accept="image/*" @change="handleFileUpload" />
+				</label>
+				<div class="status">Загружено фото: {{ images.length }}</div>
+
+				<div class="progress-bar" v-if="loading">
+					<div class="progress" :style="{width: loadingProgress + '%'}"></div>
+				</div>
+
+				<div class="notification error" v-if="error">{{ error }}</div>
+			</div>
+
+			<div class="controls" v-if="images.length > 0">
+				<button class="generate-btn" @click="generateCollages" :disabled="generating">
+					{{ generating ? 'Генерация...' : 'Сгенерировать коллажи' }}
+				</button>
+				<button class="download-btn" @click="downloadAll" :disabled="collagesDataUrls.length === 0">
+					Скачать все коллажи (ZIP)
+				</button>
+			</div>
+
+			<div class="notification success" v-if="generationComplete">
+				Коллажи успешно сгенерированы! Готово: {{ collagesDataUrls.length }} шт.
+			</div>
+
+			<div class="collage-container">
+				<div v-for="(dataUrl, index) in collagesDataUrls" :key="index" class="collage">
+					<div class="collage-title">Коллаж {{ index + 1 }}</div>
+					<img :src="dataUrl" :alt="'Коллаж ' + (index + 1)" class="collage-preview" />
+					<a :href="dataUrl" :download="'collage-' + (index + 1) + '.jpg'" class="download-link">
+						Скачать отдельно
+					</a>
+				</div>
+			</div>
+		</div>
+
+		<script>
+			const { createApp, ref } = Vue;
+
+			createApp({
+				setup() {
+					const images = ref([]);
+					const collagesDataUrls = ref([]);
+					const generating = ref(false);
+					const generationComplete = ref(false);
+					const error = ref(null);
+					const loading = ref(false);
+					const loadingProgress = ref(0);
+
+					const handleFileUpload = (event) => {
+						const files = event.target.files;
+						if (!files.length) return;
+
+						images.value = [];
+						collagesDataUrls.value = [];
+						generationComplete.value = false;
+						error.value = null;
+						loading.value = true;
+						loadingProgress.value = 0;
+
+						const totalFiles = files.length;
+						let loaded = 0;
+
+						for (let i = 0; i < files.length; i++) {
+							const reader = new FileReader();
+							reader.onload = (e) => {
+								images.value.push(e.target.result);
+								loaded++;
+								loadingProgress.value = (loaded / totalFiles) * 100;
+
+								if (loaded === totalFiles) {
+									loading.value = false;
+								}
+							};
+							reader.onerror = () => {
+								error.value = 'Ошибка загрузки файла: ' + files[i].name;
+								loading.value = false;
+							};
+							reader.readAsDataURL(files[i]);
+						}
+					};
+
+					const generateCollages = async () => {
+						generating.value = true;
+						error.value = null;
+						collagesDataUrls.value = [];
+
+						try {
+							const imagesPerCollage = 15;
+							const collageGroups = [];
+
+							// Разделяем изображения на группы по 15
+							for (let i = 0; i < images.value.length; i += imagesPerCollage) {
+								const group = images.value.slice(i, i + imagesPerCollage);
+								collageGroups.push(group);
+							}
+
+							// Создаем коллажи
+							for (let i = 0; i < collageGroups.length; i++) {
+								const group = collageGroups[i];
+								const dataUrl = await createCollage(group);
+								collagesDataUrls.value.push(dataUrl);
+							}
+
+							generationComplete.value = true;
+						} catch (err) {
+							console.error('Ошибка генерации коллажей:', err);
+							error.value = 'Произошла ошибка при генерации коллажей';
+						} finally {
+							generating.value = false;
+						}
+					};
+
+					const createCollage = (imageUrls) => {
+						return new Promise((resolve, reject) => {
+							try {
+								const canvas = document.createElement('canvas');
+								canvas.width = 900;
+								canvas.height = 1500;
+								const ctx = canvas.getContext('2d');
+
+								// Заливаем белым фоном
+								ctx.fillStyle = 'white';
+								ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+								const imgWidth = 300;
+								const imgHeight = 300;
+								const gap = 2; // толщина белой полоски (увеличено до 2px)
+
+								let imagesLoaded = 0;
+								const totalImages = imageUrls.length;
+
+								if (totalImages === 0) {
+									resolve(canvas.toDataURL('image/jpeg'));
+									return;
+								}
+
+								// Загружаем и рисуем каждое изображение
+								imageUrls.forEach((imgSrc, imgIndex) => {
+									const img = new Image();
+									img.onload = () => {
+										const row = Math.floor(imgIndex / 3);
+										const col = imgIndex % 3;
+
+										const x = col * (imgWidth + gap);
+										const y = row * (imgHeight + gap);
+
+										// Обрезаем изображение до квадрата 1:1
+										const size = Math.min(img.width, img.height);
+										const sx = (img.width - size) / 2;
+										const sy = (img.height - size) / 2;
+
+										ctx.drawImage(img, sx, sy, size, size, x, y, imgWidth, imgHeight);
+
+										imagesLoaded++;
+
+										// Когда все изображения загружены, возвращаем data URL
+										if (imagesLoaded === totalImages) {
+											resolve(canvas.toDataURL('image/jpeg', 0.9));
+										}
+									};
+
+									img.onerror = () => {
+										imagesLoaded++;
+										// Пропускаем изображения с ошибками загрузки
+										if (imagesLoaded === totalImages) {
+											resolve(canvas.toDataURL('image/jpeg', 0.9));
+										}
+									};
+
+									img.src = imgSrc;
+								});
+							} catch (err) {
+								reject(err);
+							}
+						});
+					};
+
+					const downloadAll = async () => {
+						if (collagesDataUrls.value.length === 0) return;
+
+						try {
+							const zip = new JSZip();
+
+							for (let i = 0; i < collagesDataUrls.value.length; i++) {
+								const dataUrl = collagesDataUrls.value[i];
+								const base64Data = dataUrl.split(',')[1];
+								zip.file(`collage-${i + 1}.jpg`, base64Data, { base64: true });
+							}
+
+							zip.generateAsync({ type: 'blob' }).then(function (content) {
+								saveAs(content, 'collages.zip');
+							});
+						} catch (err) {
+							console.error('Ошибка создания архива:', err);
+							error.value = 'Ошибка при создании архива';
+						}
+					};
+
+					return {
+						images,
+						collagesDataUrls,
+						generating,
+						generationComplete,
+						error,
+						loading,
+						loadingProgress,
+						handleFileUpload,
+						generateCollages,
+						downloadAll,
+					};
+				},
+			}).mount('#app');
+		</script>
+	</body>
+</html>
